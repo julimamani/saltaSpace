@@ -152,6 +152,9 @@
         </div>
         @if (prediction(); as p) {
           <app-risk-chart [prediction]="p" />
+          @if (p.imputadas?.length) {
+            <p class="mt-3 text-[11px] text-amber-700">Variables sin dato, completadas con valores por defecto: {{ p.imputadas!.join(', ') }}.</p>
+          }
           <p class="mt-3 text-[11px] text-stone-400">{{ p.aviso }}</p>
         } @else if (predictionError()) {
           <p class="py-6 text-center text-sm text-stone-500">{{ predictionError() }}</p>
@@ -281,8 +284,16 @@
       <section class="card">
         <h2 class="card-title mb-2">Oráculo</h2>
         <p class="mb-3 text-xs text-stone-500">Última publicación: {{ l.metrics ? dateTime(l.metrics.timestamp) : 'nunca' }}</p>
+        @if (lastObservedAt(); as d) { <p class="mb-3 text-xs text-stone-500">Última escena Sentinel-2 publicada: {{ d }}</p> }
         @if (l.metrics) { <p class="mb-3 break-all font-mono text-[10px] text-stone-400">dataHash {{ l.metrics.dataHash }}</p> }
-        <button class="btn-ghost w-full" (click)="pushOracle()" [disabled]="!!busy()">{{ busy() === 'oracle' ? 'Analizando satélite…' : 'Actualizar con datos reales' }}</button>
+        @if (metrics()?.latest_rejection; as r) {
+          <div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
+            <p class="font-semibold">Sin evidencia válida reciente: el oráculo no publicó el {{ dateTime(r.timestamp) }}.</p>
+            <ul class="mt-1 list-disc pl-4">@for (m of r.reasons; track m) { <li>{{ m }}</li> }</ul>
+            <p class="mt-1">Las métricas on-chain siguen siendo las de la última publicación.</p>
+          </div>
+        }
+        <p class="text-xs text-stone-500">Las métricas las publica el oráculo. Para solicitar una actualización manual, contactá al operador.</p>
         <a routerLink="/demo" [queryParams]="{ lot: l.id }" class="mt-2 block text-center text-xs font-semibold text-emerald-700 hover:underline">Panel demo (sequía / cosecha excelente) →</a>
       </section>
 

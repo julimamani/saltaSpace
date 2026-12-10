@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 
-from app.deps import get_settings
+from app.deps import Settings, get_settings, get_store
 from app.main import app
 from app.schemas import SarSummary, WeatherDay, WeatherSummary
 from app.services import analysis
@@ -56,7 +56,9 @@ def test_metrics_empty_history():
     assert r.status_code == 200 and r.json()["history"] == []
 
 
-def test_profile_roundtrip():
-    c = TestClient(app)
-    r = c.put("/lots/7/profile", json={"sowing_date": "2026-01-10"})
-    assert r.status_code == 200 and r.json()["sowing_date"] == "2026-01-10"
+def test_profile_roundtrip(monkeypatch):
+    s = Settings(_env_file=None, operator_api_token="test-operator")
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: s)
+    r = TestClient(app).put("/lots/7/profile", json={"sowing_date": "2026-01-10"},
+                            headers={"Authorization": "Bearer test-operator"})
+    assert r.status_code == 200 and get_store().profile(7)["sowing_date"] == "2026-01-10"

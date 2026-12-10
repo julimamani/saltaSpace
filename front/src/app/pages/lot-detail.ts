@@ -124,6 +124,7 @@ export class LotDetail implements OnDestroy {
   protected readonly prediction = signal<DroughtPrediction | null>(null);
   protected readonly predictionError = signal<string | null>(null);
   protected readonly analysis = computed(() => this.metrics()?.latest_analysis ?? null);
+  protected readonly lastObservedAt = computed(() => this.metrics()?.history.at(-1)?.observed_at ?? null);
   protected readonly insurance = computed(() => this.analysis()?.insurance ?? null);
   protected readonly riskLevelCls = (lvl: string | undefined) =>
     lvl === 'ALTO' ? 'bg-red-100 text-red-800' : lvl === 'MEDIO' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
@@ -422,15 +423,4 @@ export class LotDetail implements OnDestroy {
     });
   }
 
-  protected pushOracle(): Promise<void> {
-    const l = this.lot()!;
-    return this.run('oracle', async () => {
-      try {
-        const r = await this.api.push(l.id);
-        return r;
-      } catch (e) {
-        throw new Error(apiError(e));
-      }
-    });
-  }
 }

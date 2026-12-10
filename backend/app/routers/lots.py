@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from ..deps import Settings, get_chain, get_settings, get_store
+from ..deps import Settings, get_chain, get_settings, get_store, require_operator
 from ..schemas import AnalysisResult, AnalyzeRequest, LotInsuranceResponse, LotMetricsResponse, MetricRecord
 from ..services.analysis import analyze
 from ..services.chain import Chain, ChainNotConfigured
@@ -40,10 +40,13 @@ def list_lots(chain: Chain = Depends(get_chain)) -> list[dict]:
 @router.get("/{lot_id}/metrics", response_model=LotMetricsResponse)
 def lot_metrics(lot_id: int, store: Store = Depends(get_store), chain: Chain = Depends(get_chain)) -> LotMetricsResponse:
     history = [MetricRecord(**r, explorer_url=chain.explorer_url(r["tx_hash"]) if r["tx_hash"] else None) for r in store.metrics(lot_id)]
-    return LotMetricsResponse(lot_id=lot_id, history=history, latest_analysis=store.analysis(lot_id))
+    rejection = store.latest_rejection(lot_id)
+    if rejection and history and rejection["timestamp"] <= history[-1].timestamp:
+        rejection = None
+    return LotMetricsResponse(lot_id=lot_id, history=history, latest_analysis=store.analysis(lot_id), latest_rejection=rejection)
 
 
-@router.put("/{lot_id}/profile")
+@router.put("/{lot_id}/profile", dependencies=[Depends(require_operator)])
 def set_profile(lot_id: int, profile: LotProfile, store: Store = Depends(get_store)) -> dict:
     """Stores the sowing date (and notes) used by the water balance for an on-chain lot."""
     store.save_profile(lot_id, profile.model_dump(mode="json"))

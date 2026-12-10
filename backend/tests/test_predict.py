@@ -69,3 +69,20 @@ def test_unavailable_model_returns_503(monkeypatch):
     monkeypatch.setattr(drought, "get_model", boom)
     assert TestClient(app).post("/predict/sequia", json=TODAY).status_code == 503
     assert TestClient(app).get("/health").status_code == 200
+
+
+def _analysis(daily, ndvi=None, sar=None):
+    return {"weather": {"end_date": "2026-11-07", "daily": daily}, "ndvi": ndvi or {}, "sar": sar or {}, "water_balance": {}}
+
+
+def test_features_use_measured_radiation_and_keep_zero_ndvi():
+    day = {"date": "2026-11-07", "precipitation_mm": 0.0, "temp_max_c": 31.0, "radiation_mj_m2": 13.5, "et0_mm": 5.0}
+    f, imputed = drought.features_with_imputation(_analysis([day], {"mean": 0.0, "ndwi": 0.0}, {"latest_vv_db": -12.0}))
+    assert f["radiacion_solar"] == 13.5 and f["NDVI_actual"] == 0.0 and f["NDWI_actual"] == 0.0
+    assert f["precipitacion_7d_acumulada"] == 0.0 and imputed == []
+
+
+def test_missing_features_are_reported_as_imputed():
+    f, imputed = drought.features_with_imputation(_analysis([]))
+    assert f["radiacion_solar"] == 20.0 and f["NDVI_actual"] == 0.5
+    assert {"precipitacion_7d_acumulada", "radiacion_solar", "NDVI_actual", "NDWI_actual", "radar_soil_moisture"} <= set(imputed)

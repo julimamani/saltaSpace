@@ -77,6 +77,15 @@ flowchart LR
 
 Docs interactivas en http://localhost:8000/docs.
 
+Las escrituras de perfil, publicación manual y cambio de escenario requieren
+`Authorization: Bearer <OPERATOR_API_TOKEN>`. Sin token configurado quedan cerradas.
+Configurá un secreto aleatorio de 32 bytes en `backend/.env` o en el gestor de secretos del
+backend, **distinto de la clave de la wallet**. Reiniciá el backend después de rotarlo.
+Usalo desde un cliente de operador por HTTPS (o Swagger local → **Authorize**), nunca en el
+bundle Angular ni en `env.js`. El scheduler no necesita este token. Conectar una wallet al
+frontend no autoriza escrituras en la API: hasta implementar identidad por productor, el
+operador debe guardar la siembra y solicitar publicaciones manuales.
+
 ### Oráculo multifuente y seguro paramétrico
 
 > *"En las finanzas tradicionales, si un productor pierde su cosecha por sequía, un perito debe viajar al lote, evaluar el daño (subjetivo) y el seguro tarda meses en pagar. OrbiTag resuelve esto con un seguro paramétrico embebido en el token: el oráculo mide, el contrato paga."*
@@ -165,7 +174,10 @@ npm start                     # http://localhost:4200
 | `RPC_URL` | `http://127.0.0.1:8545` | RPC de la red. |
 | `CHAIN_NETWORK` | `localhost` | `localhost`, `fuji` o `l1` (archivo en `app/chain/deployments/`). |
 | `ORACLE_PRIVATE_KEY` | — | Clave con `ORACLE_ROLE`. Sin ella, la API funciona en solo lectura. |
-| `SIMULATE_DROUGHT` | `false` | Fuerza el escenario sequía en todos los lotes. |
+| `OPERATOR_API_TOKEN` | — | Secreto de operador para escrituras HTTP. |
+| `ORACLE_MAX_OPTICAL_AGE_DAYS`, `ORACLE_MAX_SAR_AGE_DAYS`, `ORACLE_MAX_WEATHER_AGE_DAYS`, `ORACLE_MIN_VALID_PIXELS` | `30`, `24`, `3`, `10` | Control previo a la firma: sin Sentinel‑2/1 reales (fuera de la demo local), con datos más viejos o con menos píxeles válidos, el oráculo no publica, registra el motivo y responde 409. Valores provisionales. |
+| `ENABLE_DEMO_SCENARIOS` | `false` | Habilita escenarios sólo con `CHAIN_NETWORK=localhost`. Al desactivarlo se ignoran también los escenarios ya guardados. |
+| `SIMULATE_DROUGHT` | `false` | Fuerza sequía sólo en la demo local habilitada. |
 | `FORCE_MOCK_NDVI` | `false` | Saltea Sentinel‑2 y usa el mock determinístico. |
 | `MAX_CLOUD_COVER`, `MAX_SCENES`, `ANALYSIS_WINDOW_DAYS` | `30`, `6`, `90` | Búsqueda STAC. |
 | `NDVI_REF_LOW/HIGH`, `WEIGHT_NDVI/WATER/HEAT`, `HEAT_STRESS_TEMP_C` | `0.2/0.8`, `0.6/0.3/0.1`, `35` | Fórmula de riesgo. |
@@ -197,7 +209,7 @@ Detalle en [docs/deploy-l1.md](docs/deploy-l1.md).
 
 ## Demo de 3 minutos
 
-Ver [docs/demo-script.md](docs/demo-script.md). Resumen: faucet USDC → registrar lote con análisis satelital → crear on-chain → invertir hasta la meta → liberar fondos → panel demo **Sequía** (el pago cae) y **Cosecha excelente** (sube al techo) → depositar repago → liquidar → cobrar.
+Ver [docs/demo-script.md](docs/demo-script.md). En Hardhat local el operador cambia los escenarios desde la API autenticada; el panel web muestra sus efectos.
 
 ## Tests
 

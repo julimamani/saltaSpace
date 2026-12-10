@@ -25,3 +25,8 @@
 - TypeScript is `strict` with `strictTemplates`. `noPropertyAccessFromIndexSignature` is on, so index-signature access must use brackets (e.g. `process.env['PORT']`).
 - Angular component prefix is `app`; use the CLI (`ng generate ...`) for scaffolding.
 - Tests use Vitest globals — `describe`/`it`/`expect` need no import (`tsconfig.spec.json` includes `vitest/globals`).
+
+## Roadmap and handoff
+- Remaining technical work and its progress log live in `docs/roadmap-tecnico.md` (section "Registro de avance"). Read it before starting and update it when you finish a task.
+- CI: `.github/workflows/ci.yml` runs backend pytest, front build + tests and Hardhat tests.
+- Oracle writes require `OPERATOR_API_TOKEN`; the oracle refuses to sign without fresh real evidence (`backend/app/services/evidence.py`).

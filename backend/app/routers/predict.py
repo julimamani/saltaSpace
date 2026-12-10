@@ -55,6 +55,7 @@ class DroughtPrediction(BaseModel):
     lot_id: int | None = None
     fuente: str = "manual"
     analisis_fecha: str | None = None
+    imputadas: list[str] = Field(default_factory=list, description="Features missing in the analysis, replaced by defaults")
 
 
 def model_path(s: Settings) -> Path:
@@ -104,6 +105,7 @@ def lot_prediction(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         analysis, fuente = result.model_dump(mode="json"), "analisis_en_vivo"
-    out = drought.predict(bundle, drought.features_from_analysis(analysis))
+    features, imputadas = drought.features_with_imputation(analysis)
+    out = drought.predict(bundle, features)
     end = (analysis.get("weather") or {}).get("end_date")
-    return DroughtPrediction(**out, lot_id=lot_id, fuente=fuente, analisis_fecha=str(end) if end else None)
+    return DroughtPrediction(**out, lot_id=lot_id, fuente=fuente, analisis_fecha=str(end) if end else None, imputadas=imputadas)

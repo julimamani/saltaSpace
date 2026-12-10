@@ -61,7 +61,7 @@ app.include_router(rpc.router)
 def health(chain: Chain = Depends(get_chain)) -> dict:
     return {
         "status": "ok",
-        "simulate_drought": settings.simulate_drought,
+        "simulate_drought": settings.local_demo_enabled and settings.simulate_drought,
         "force_mock_ndvi": settings.force_mock_ndvi,
         "chain": chain.status(),
     }

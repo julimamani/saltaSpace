@@ -3,8 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LotsService } from '../core/lots.service';
 import { WalletService } from '../core/wallet.service';
-import { ApiService, apiError } from '../core/api.service';
-import { TxService } from '../core/tx.service';
+import { ApiService } from '../core/api.service';
 import { IS_LOCAL_CHAIN } from '../core/config';
 import { errorMessage } from '../core/errors';
 import type { LotView, Scenario } from '../core/models';
@@ -16,7 +15,7 @@ import { StatusBadge } from '../shared/status-badge';
   imports: [FormsModule, RouterLink, StatusBadge],
   template: `
     <h1 class="text-3xl font-bold text-stone-900">Panel de demo</h1>
-    <p class="mb-6 text-stone-600">Forzá escenarios climáticos y mirá cómo cambia el pago on-chain en vivo.</p>
+    <p class="mb-6 text-stone-600">Consultá el escenario y su efecto en el pago on-chain.</p>
 
     @if (error()) { <div class="alert-error mb-4">{{ error() }}</div> }
 
@@ -46,18 +45,7 @@ import { StatusBadge } from '../shared/status-badge';
 
       <section class="card lg:col-span-2">
         <h2 class="card-title mb-3">1 · Escenario climático (oráculo)</h2>
-        <div class="grid gap-3 sm:grid-cols-3">
-          <button class="scenario border-red-200 bg-red-50 hover:bg-red-100" (click)="setScenario('drought')" [disabled]="!!busy()">
-            <span class="text-2xl">🔥</span><b>Sequía</b><span>NDVI 0.22, NDWI −0.15, lluvia al 15%, radar con suelo seco → penalización + trigger del seguro</span>
-          </button>
-          <button class="scenario border-emerald-200 bg-emerald-50 hover:bg-emerald-100" (click)="setScenario('excellent')" [disabled]="!!busy()">
-            <span class="text-2xl">🌾</span><b>Cosecha excelente</b><span>NDVI 0.85, NDWI 0.35, lluvias por encima de ETc → techo de pago</span>
-          </button>
-          <button class="scenario border-sky-200 bg-sky-50 hover:bg-sky-100" (click)="setScenario('real')" [disabled]="!!busy()">
-            <span class="text-2xl">🛰️</span><b>Datos reales</b><span>Sentinel‑2 + Sentinel‑1 + Open‑Meteo + NASA POWER</span>
-          </button>
-        </div>
-        @if (busy() === 'scenario') { <p class="mt-3 text-sm text-stone-500">Analizando y publicando en la cadena…</p> }
+        <p class="text-sm text-stone-600">Sólo el operador puede cambiar el escenario desde la API autenticada de Hardhat local. Después de un cambio, recargá esta página para ver el resultado.</p>
 
         <h2 class="card-title mb-3 mt-6">2 · Ciclo de vida</h2>
         <div class="flex flex-wrap gap-2">
@@ -86,17 +74,11 @@ import { StatusBadge } from '../shared/status-badge';
       </section>
     </div>
   `,
-  styles: `
-    .scenario { display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start; text-align: left; border-width: 1px; border-radius: 1rem; padding: 1rem; font-size: 0.8rem; color: #44403c; }
-    .scenario b { font-size: 1rem; color: #1c1917; }
-    .scenario:disabled { opacity: 0.5; }
-  `,
 })
 export class Demo {
   protected readonly lotsSvc = inject(LotsService);
   private readonly wallet = inject(WalletService);
   private readonly api = inject(ApiService);
-  private readonly tx = inject(TxService);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly local = IS_LOCAL_CHAIN;
@@ -129,23 +111,6 @@ export class Demo {
       this.lots.set(await this.lotsSvc.loadAll());
     } catch (e) {
       this.error.set(errorMessage(e));
-    }
-  }
-
-  protected async setScenario(s: Scenario): Promise<void> {
-    const id = this.selectedId();
-    if (id === null) return;
-    this.busy.set('scenario');
-    this.error.set(null);
-    try {
-      const r = await this.api.setScenario(id, s);
-      this.scenario.set(r.scenario);
-      if (r.push) this.tx.info(`Oráculo: escenario "${s}" · NDVI ${r.push.metrics.ndvi.toFixed(2)}`, r.push.tx_hash);
-      await this.reload();
-    } catch (e) {
-      this.error.set(apiError(e));
-    } finally {
-      this.busy.set(null);
     }
   }
 

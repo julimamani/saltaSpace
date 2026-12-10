@@ -3,18 +3,22 @@
 from __future__ import annotations
 
 import logging
+import time
 from datetime import date
 
 from ..config import Settings
 from ..schemas import MetricRecord, PushResult
 from .analysis import analyze
 from .chain import Chain
+from .evidence import InsufficientEvidence, assess
 from .store import Store
 
 log = logging.getLogger(__name__)
 
 
 def effective_scenario(lot_id: int, store: Store, s: Settings) -> str:
+    if not s.local_demo_enabled:
+        return "real"
     scenario = store.scenario(lot_id)
     if scenario == "real" and s.simulate_drought:
         return "drought"
@@ -32,6 +36,11 @@ def analyze_lot(lot_id: int, chain: Chain, store: Store, s: Settings):
 
 def push_lot(lot_id: int, chain: Chain, store: Store, s: Settings) -> PushResult:
     scenario, result = analyze_lot(lot_id, chain, store, s)
+    reasons = assess(result, s)
+    if reasons:
+        store.add_rejection(lot_id, int(time.time()), reasons, scenario, result.data_hash)
+        log.warning("Lot %s NOT published (insufficient evidence): %s", lot_id, "; ".join(reasons))
+        raise InsufficientEvidence(reasons)
     wb, sar = result.water_balance, result.sar
     tx = chain.push_metrics(
         lot_id,
@@ -60,12 +69,13 @@ def push_lot(lot_id: int, chain: Chain, store: Store, s: Settings) -> PushResult
         soil_dry_days=sar.soil_dry_days,
         trigger_seguro=result.insurance.trigger_seguro,
         source=result.ndvi.source,
+        observed_at=result.ndvi.date,
         scenario=scenario,
         data_hash=result.data_hash,
         tx_hash=tx["tx_hash"],
         explorer_url=chain.explorer_url(tx["tx_hash"]),
     )
-    store.add_metric(record.model_dump(exclude={"explorer_url"}))
+    store.add_metric(record.model_dump(mode="json", exclude={"explorer_url"}))
     store.save_analysis(lot_id, result.model_dump(mode="json"), tx["timestamp"])
     log.info(
         "Lot %s pushed (%s): ndvi=%.3f ndwi=%s risk=%s yield=%.3f balance=%smm dry=%sd rain/normal=%s trigger=%s tx=%s",
@@ -87,5 +97,7 @@ def push_active_lots(chain: Chain, store: Store, s: Settings) -> None:
             status = chain.vault.functions.getLotState(lot_id).call()[0]
             if status in (0, 1):
                 push_lot(lot_id, chain, store, s)
+        except InsufficientEvidence:
+            pass  # already recorded and logged by push_lot
         except Exception as exc:
             log.warning("Scheduler: lot %s failed: %s", lot_id, exc)

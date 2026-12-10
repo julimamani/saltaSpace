@@ -1,0 +1,43 @@
+# Render Blueprint: backend (FastAPI + oracle) and front (Angular SSR), both from their Dockerfiles.
+# Render → New → Blueprint → pick this repo. If Render assigns different onrender.com URLs,
+# update API_URL (front) and CORS_ORIGINS (backend) in the dashboard.
+services:
+  - type: web
+    name: orbitag-api
+    runtime: docker
+    # A persistent disk and an always-on scheduler need a paid instance (free ones spin down).
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: CHAIN_NETWORK
+        value: l1
+      - key: RPC_URL
+        value: https://managed-nodes.avax.network/ext/bc/25q34oCrUpLtwMWfnkCcfcKiH6ec84npvtSBy1bLGRyN4KiizF/rpc
+      - key: ORACLE_PRIVATE_KEY
+        sync: false
+      - key: ENABLE_SCHEDULER
+        value: "true"
+      - key: ORACLE_INTERVAL_MINUTES
+        value: "30"
+      - key: DATABASE_PATH
+        value: /data/orbitag.db
+      - key: CORS_ORIGINS
+        value: https://orbitag-front.onrender.com
+
+  - type: web
+    name: orbitag-front
+    runtime: docker
+    plan: free
+    dockerfilePath: ./front/Dockerfile
+    dockerContext: ./front
+    envVars:
+      - key: API_URL
+        value: https://orbitag-api.onrender.com

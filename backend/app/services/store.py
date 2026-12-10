@@ -29,6 +29,15 @@ CREATE TABLE IF NOT EXISTS scenarios (
     lot_id INTEGER PRIMARY KEY,
     scenario TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS rejections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lot_id INTEGER NOT NULL,
+    timestamp INTEGER NOT NULL,
+    reasons TEXT NOT NULL,
+    scenario TEXT NOT NULL,
+    data_hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rejections_lot ON rejections(lot_id, timestamp);
 CREATE TABLE IF NOT EXISTS profiles (
     lot_id INTEGER PRIMARY KEY,
     payload TEXT NOT NULL
@@ -43,6 +52,7 @@ _METRIC_EXTRA_COLUMNS = {
     "ndvi_drop": "REAL",
     "soil_dry_days": "INTEGER",
     "trigger_seguro": "INTEGER",
+    "observed_at": "TEXT",
 }
 
 
@@ -83,6 +93,22 @@ class Store:
                 d["trigger_seguro"] = bool(d["trigger_seguro"])
             out.append(d)
         return out
+
+    def add_rejection(self, lot_id: int, ts: int, reasons: list[str], scenario: str, data_hash: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO rejections (lot_id, timestamp, reasons, scenario, data_hash) VALUES (?, ?, ?, ?, ?)",
+                (lot_id, ts, json.dumps(reasons, ensure_ascii=False), scenario, data_hash),
+            )
+
+    def latest_rejection(self, lot_id: int) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM rejections WHERE lot_id = ? ORDER BY timestamp DESC, id DESC LIMIT 1", (lot_id,)
+            ).fetchone()
+        if not row:
+            return None
+        return {"lot_id": row["lot_id"], "timestamp": row["timestamp"], "reasons": json.loads(row["reasons"]), "scenario": row["scenario"], "data_hash": row["data_hash"]}
 
     def save_analysis(self, lot_id: int, payload: dict[str, Any], ts: int) -> None:
         with self._lock, self._conn:

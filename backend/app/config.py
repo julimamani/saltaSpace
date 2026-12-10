@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 APP_DIR = Path(__file__).resolve().parent
@@ -67,15 +68,27 @@ class Settings(BaseSettings):
     ndvi_drop_trigger: float = 0.4
     soil_dry_days_trigger: int = 21
 
+    # --- publication gate (provisional defaults, see app/services/evidence.py)
+    oracle_max_optical_age_days: int = 30
+    oracle_max_sar_age_days: int = 24
+    oracle_max_weather_age_days: int = 3
+    oracle_min_valid_pixels: int = 10
+
     # --- demo / scheduler
+    enable_demo_scenarios: bool = False
     simulate_drought: bool = False
     enable_scheduler: bool = True
     oracle_interval_minutes: int = 30
 
     # --- api
+    operator_api_token: SecretStr | None = None
     cors_origins: str = "http://localhost:4200,http://127.0.0.1:4200,http://localhost:4000"
     database_path: str = str(APP_DIR.parent / "data" / "orbitag.db")
     log_level: str = "INFO"
+
+    @property
+    def local_demo_enabled(self) -> bool:
+        return self.enable_demo_scenarios and self.chain_network == "localhost"
 
     @property
     def cors_origin_list(self) -> list[str]:

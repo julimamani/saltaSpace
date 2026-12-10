@@ -29,7 +29,8 @@
    # RPC_URL=https://api.avax-test.network/ext/bc/C/rpc
    # ORACLE_PRIVATE_KEY=0x...   (la wallet de ORACLE_ADDRESS, con AVAX de test)
    uvicorn app.main:app --port 8000
-   curl -X POST localhost:8000/oracle/push/0
+   # Para un push manual: configurar OPERATOR_API_TOKEN antes de iniciar el backend
+   # y usar Authorize en http://localhost:8000/docs (POST /oracle/push/{lot_id}).
    ```
 4. **Front**: al existir `fuji` en `front/src/app/web3/generated/deployments.ts`, la app usa Fuji por defecto (`?chain=31337` vuelve a local). El botón de la wallet agrega/cambia a Fuji y ofrece el faucet de USDC de prueba.
 5. **Verificación opcional** en Snowtrace: `npx hardhat verify --network fuji <address> <args>` (requiere configurar la API key del explorer).

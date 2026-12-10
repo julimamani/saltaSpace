@@ -226,37 +226,60 @@ def soil_moisture_from_vv(vv_db: float | None) -> float | None:
     return None if vv_db is None else float(np.clip(0.02 + (vv_db + 20) * 0.04, 0.02, 0.6))
 
 
-def features_from_analysis(a: dict[str, Any]) -> dict[str, float]:
-    """Build today's feature vector from an `AnalysisResult` (as JSON dict) of the oracle."""
+def features_with_imputation(a: dict[str, Any]) -> tuple[dict[str, float], list[str]]:
+    """Today's feature vector from an `AnalysisResult` (as JSON dict) of the oracle, plus the
+    names of features that were missing and replaced by a default (not measured)."""
     w = a.get("weather") or {}
     daily = sorted(w.get("daily") or [], key=lambda d: d["date"])
     last7, last15 = daily[-7:], daily[-15:]
+    imputed: list[str] = []
 
-    def mean(rows: list[dict], key: str, default: float) -> float:
+    def mean(name: str, rows: list[dict], key: str, default: float) -> float:
         vals = [r[key] for r in rows if r.get(key) is not None]
-        return float(np.mean(vals)) if vals else default
+        if vals:
+            return float(np.mean(vals))
+        imputed.append(name)
+        return default
+
+    def rain(name: str, rows: list[dict]) -> float:
+        vals = [r["precipitation_mm"] for r in rows if r.get("precipitation_mm") is not None]
+        if not vals:
+            imputed.append(name)
+        return float(sum(vals))
 
     ndvi = a.get("ndvi") or {}
-    ndvi_mean = float(ndvi.get("mean") or 0.5)
+    ndvi_mean = ndvi.get("mean")
+    if ndvi_mean is None:
+        imputed.append("NDVI_actual")
+        ndvi_mean = 0.5
     ndwi = ndvi.get("ndwi")
-    sar = a.get("sar") or {}
-    sm = soil_moisture_from_vv(sar.get("latest_vv_db"))
+    if ndwi is None:
+        imputed.append("NDWI_actual")
+        ndwi = 1.05 * float(ndvi_mean) - 0.45
+    sm = soil_moisture_from_vv((a.get("sar") or {}).get("latest_vv_db"))
+    if sm is None:
+        imputed.append("radar_soil_moisture")
+        sm = 0.25
     end = w.get("end_date") or date.today().isoformat()
     end_d = date.fromisoformat(str(end)[:10])
     wb = a.get("water_balance") or {}
-    return {
-        "precipitacion_7d_acumulada": sum(r.get("precipitation_mm") or 0 for r in last7),
-        "precipitacion_15d_acumulada": sum(r.get("precipitation_mm") or 0 for r in last15),
-        "temp_max_promedio": mean(last7, "temp_max_c", 28.0),
-        "radiacion_solar": mean(last7, "radiation_mj_m2_day", 20.0),
-        "ET0_fao": mean(last7, "et0_mm", 4.5),
-        "NDVI_actual": ndvi_mean,
-        "NDWI_actual": float(ndwi) if ndwi is not None else 1.05 * ndvi_mean - 0.45,
-        "radar_soil_moisture": sm if sm is not None else 0.25,
+    features = {
+        "precipitacion_7d_acumulada": rain("precipitacion_7d_acumulada", last7),
+        "precipitacion_15d_acumulada": rain("precipitacion_15d_acumulada", last15),
+        "temp_max_promedio": mean("temp_max_promedio", last7, "temp_max_c", 28.0),
+        "radiacion_solar": mean("radiacion_solar", last7, "radiation_mj_m2", 20.0),
+        "ET0_fao": mean("ET0_fao", last7, "et0_mm", 4.5),
+        "NDVI_actual": float(ndvi_mean),
+        "NDWI_actual": float(ndwi),
+        "radar_soil_moisture": sm,
         "dia_del_anio": float(end_d.timetuple().tm_yday),
         "etapa_floracion": 1.0 if wb.get("stage_today") == "floracion" else 0.0,
     }
+    return features, imputed
 
+
+def features_from_analysis(a: dict[str, Any]) -> dict[str, float]:
+    return features_with_imputation(a)[0]
 
 if __name__ == "__main__":  # python -m app.ml.drought  -> trains and saves next to the DB
     from ..config import get_settings

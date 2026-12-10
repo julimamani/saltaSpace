@@ -25,6 +25,15 @@ const angularApp = new AngularNodeAppEngine();
  */
 
 /**
+ * Runtime config: API_URL (e.g. on Render) sets window.AGRO_API_URL without rebuilding.
+ */
+app.get('/env.js', (_req, res) => {
+  const apiUrl = process.env['API_URL'];
+  res.type('application/javascript').set('Cache-Control', 'no-store');
+  res.send(apiUrl ? `window.AGRO_API_URL = ${JSON.stringify(apiUrl)};` : '');
+});
+
+/**
  * Serve static files from /browser
  */
 app.use(

@@ -88,7 +88,7 @@ const SAMPLE: PolygonGeometry = {
           </div>
           <div class="mb-3 grid grid-cols-2 gap-3 text-sm">
             <div><label class="label" for="sowing">Fecha de siembra (para Kc / floración)</label><input id="sowing" name="sowing" type="date" class="input" [(ngModel)]="f.sowingDate" /></div>
-            <p class="self-end text-xs text-stone-500">Cultivo: <b>{{ f.crop }}</b> (curva Kc FAO‑56). Si no cargás siembra, el oráculo asume floración hoy.</p>
+            <p class="self-end text-xs text-stone-500">La fecha se usa para este análisis previo. Para usarla en las publicaciones del oráculo, el operador debe registrarla en el perfil del lote.</p>
           </div>
           @if (analysisError()) { <div class="alert-error">{{ analysisError() }}</div> }
           @if (analysis(); as a) {
@@ -334,12 +334,7 @@ export class Producer {
       });
       const [created] = parseEventLogs({ abi: LotFactoryAbi, logs: receipt.logs, eventName: 'LotCreated' });
       const lotId = Number(created.args.lotId);
-      // Best effort: sowing date for the water balance, then a first oracle publication.
-      const profile = f.sowingDate ? this.api.setProfile(lotId, { sowing_date: f.sowingDate }).catch(() => undefined) : Promise.resolve();
-      profile.then(() => this.api.push(lotId)).then(
-        (r) => this.tx.info(`Oráculo publicó NDVI ${r.metrics.ndvi.toFixed(2)} para lote #${lotId}`, r.tx_hash),
-        () => undefined,
-      );
+      this.tx.info(`Lote #${lotId} creado. La publicación de métricas queda a cargo del oráculo.`, receipt.transactionHash);
       await this.router.navigate(['/lots', lotId]);
     } catch (e) {
       this.formError.set(e instanceof Error ? e.message : String(e));

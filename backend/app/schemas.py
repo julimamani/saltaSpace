@@ -192,12 +192,22 @@ class MetricRecord(BaseModel):
     data_hash: str
     tx_hash: str | None = None
     explorer_url: str | None = None
+    observed_at: date | None = Field(None, description="Acquisition date of the latest Sentinel-2 scene used")
+
+
+class PublicationRejection(BaseModel):
+    lot_id: int
+    timestamp: int = Field(description="When the publication was refused (unix seconds)")
+    reasons: list[str]
+    scenario: str
+    data_hash: str
 
 
 class LotMetricsResponse(BaseModel):
     lot_id: int
     history: list[MetricRecord]
     latest_analysis: dict[str, Any] | None = None
+    latest_rejection: PublicationRejection | None = Field(None, description="Refused publication newer than the last published metric")
 
 
 class PushResult(BaseModel):

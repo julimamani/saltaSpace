@@ -251,12 +251,22 @@ export interface MetricRecord {
   data_hash: string;
   tx_hash: string | null;
   explorer_url: string | null;
+  observed_at?: string | null;
+}
+
+export interface PublicationRejection {
+  lot_id: number;
+  timestamp: number;
+  reasons: string[];
+  scenario: string;
+  data_hash: string;
 }
 
 export interface LotMetricsResponse {
   lot_id: number;
   history: MetricRecord[];
   latest_analysis: AnalysisResult | null;
+  latest_rejection?: PublicationRejection | null;
 }
 
 export interface PushResult {
@@ -309,4 +319,5 @@ export interface DroughtPrediction {
   lot_id: number | null;
   fuente: string;
   analisis_fecha: string | null;
+  imputadas?: string[];
 }
