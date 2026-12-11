@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { WalletService } from '../core/wallet.service';
-import { GAS_FAUCET_URL, addressUrl } from '../core/config';
+import { CIRCLE_USDC_FAUCET_URL, GAS_FAUCET_URL, IS_FUJI, IS_MAINNET, addressUrl } from '../core/config';
 import { shortAddr, usd } from '../core/format';
 
 @Component({
@@ -28,7 +28,7 @@ import { shortAddr, usd } from '../core/format';
             <p class="mb-3 font-medium">{{ w.chain.name }} (chainId {{ w.chain.id }})</p>
             <div class="mb-3 grid grid-cols-2 gap-2">
               <div class="rounded-lg bg-emerald-50 p-2">
-                <p class="text-xs text-stone-500">USDC test</p>
+                <p class="text-xs text-stone-500">{{ mainnet ? 'USDC' : 'USDC test' }}</p>
                 <p class="font-semibold">{{ usd(w.usdcBalance()) }}</p>
               </div>
               <div class="rounded-lg bg-stone-50 p-2">
@@ -54,6 +54,9 @@ import { shortAddr, usd } from '../core/format';
                 {{ busy() ? 'Pidiendo…' : 'Faucet: +10.000 USDC de prueba' }}
               </button>
             }
+            @if (!w.canFaucet() && fuji) {
+              <a class="btn-ghost mb-2 w-full" [href]="circleFaucet" target="_blank" rel="noopener">Conseguir USDC de prueba (Circle) ↗</a>
+            }
             @if (gasFaucet; as url) {
               <a class="btn-ghost mb-2 w-full" [href]="url" target="_blank" rel="noopener">Conseguir {{ w.chain.nativeCurrency.symbol }} de test (gas) ↗</a>
             }
@@ -75,6 +78,9 @@ export class WalletButton {
   protected readonly short = shortAddr;
   protected readonly usd = usd;
   protected readonly gasFaucet = GAS_FAUCET_URL;
+  protected readonly circleFaucet = CIRCLE_USDC_FAUCET_URL;
+  protected readonly fuji = IS_FUJI;
+  protected readonly mainnet = IS_MAINNET;
 
   protected explorer(): string | null {
     const a = this.w.account();

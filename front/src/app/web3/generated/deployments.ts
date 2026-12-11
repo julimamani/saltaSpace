@@ -27,21 +27,5 @@ export const DEPLOYMENTS: Record<number, Deployment> = {
       "CampaignVault": "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9"
     },
     "deployedAt": "2026-11-13T02:55:48.418Z"
-  },
-  "500301": {
-    "network": "l1",
-    "chainId": 500301,
-    "startBlock": 15,
-    "deployer": "0x4cD2079B00eB41f8B4f5ddEEE7e48cce9f16A4Aa",
-    "oracle": "0x4cD2079B00eB41f8B4f5ddEEE7e48cce9f16A4Aa",
-    "usdcIsMock": true,
-    "contracts": {
-      "MockUSDC": "0xB3b0C7D3e02CDa1F410F1Ac524Fc447Ad3CBBD65",
-      "OracleConsumer": "0x5366bb98F48547d1582aeFe0a4b651AFEB9D7bc7",
-      "InvestorRegistry": "0xA519A196C03c4081DF5bc1E4Cc8B10cdc16B29f6",
-      "LotFactory": "0x31B2b85392D31F50737AF56e9b64A8dEa3D0a83C",
-      "CampaignVault": "0x4a8e9B5FB81B3f67c51D603546490B6FB4bcD2a5"
-    },
-    "deployedAt": "2026-11-12T20:14:08.990Z"
   }
 };

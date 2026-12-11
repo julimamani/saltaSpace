@@ -13,7 +13,7 @@ import {
   keccak256,
   toBytes,
 } from 'viem';
-import { DEPLOYMENT, TARGET_CHAIN, USDC_DECIMALS } from './config';
+import { DEPLOYMENT, READ_RPC_URL, TARGET_CHAIN, USDC_DECIMALS } from './config';
 import { TxService } from './tx.service';
 import { InvestorRegistryAbi, MockUSDCAbi } from '../web3/generated/abis';
 
@@ -38,10 +38,10 @@ export class WalletService {
 
   readonly chain = TARGET_CHAIN;
   readonly deployment = DEPLOYMENT;
-  // Batch concurrent reads into one JSON-RPC request (managed L1 RPCs are rate limited).
+  // Batch concurrent reads into one JSON-RPC request (public RPCs are rate limited).
   readonly publicClient = createPublicClient({
     chain: TARGET_CHAIN,
-    transport: http(undefined, { batch: { batchSize: 50, wait: 20 }, retryCount: 4, retryDelay: 500 }),
+    transport: http(READ_RPC_URL, { batch: { batchSize: 50, wait: 20 }, retryCount: 4, retryDelay: 500 }),
   });
 
   readonly hasProvider = signal(false);
@@ -196,7 +196,7 @@ export class WalletService {
 
   async faucet(): Promise<void> {
     if (!this.deployment || !this.canFaucet()) {
-      throw new Error('El token de pago no es MockUSDC: conseguí USDC en el faucet de Circle o con el operador de la red.');
+      throw new Error('El token de pago es USDC de Circle: conseguí USDC de prueba en https://faucet.circle.com (red Avalanche Fuji).');
     }
     await this.write('Faucet: 10.000 USDC de prueba', {
       address: this.deployment.contracts.MockUSDC,

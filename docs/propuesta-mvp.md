@@ -65,7 +65,7 @@ Plataforma que tokeniza la **campaña productiva** de un lote (no el grano guard
 - [x] Token ERC‑20 por lote, inversión en MockUSDC, liberación al productor.
 - [x] Oráculo on‑chain con NDVI/NDWI, balance hídrico, radar y trigger de seguro.
 - [x] Liquidación y cobro automáticos; escenarios de demo (sequía / excelente).
-- [ ] Deploy en Fuji / L1 propia, KYC real, calibración de umbrales con datos históricos.
+- [ ] Deploy en Fuji C-Chain (código listo, falta ejecutarlo), KYC real, calibración de umbrales con datos históricos.
 
 ### Métricas para validar
 - Tiempo desde registro del lote hasta fondos recibidos.

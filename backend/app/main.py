@@ -1,4 +1,4 @@
-"""OrbiTag backend: satellite/weather analytics + on-chain oracle for the OrbiTag Avalanche L1 (also Fuji / local Hardhat)."""
+"""OrbiTag backend: satellite/weather analytics + on-chain oracle for the Avalanche C-Chain (Fuji / mainnet) or local Hardhat."""
 
 import logging
 from contextlib import asynccontextmanager

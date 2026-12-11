@@ -41,7 +41,7 @@ def test_fresh_real_evidence_is_publishable(real_result):
 def test_simulated_sources_are_rejected_outside_local_demo(real_result):
     r = real_result.model_copy(update={"ndvi": real_result.ndvi.model_copy(update={"source": "mock"}),
                                        "sar": real_result.sar.model_copy(update={"source": "mock"})})
-    reasons = assess(r, settings(chain_network="l1"), TODAY)
+    reasons = assess(r, settings(chain_network="fuji"), TODAY)
     assert any("Sentinel-2" in m for m in reasons) and any("Sentinel-1" in m for m in reasons)
     assert assess(r, settings(chain_network="localhost", enable_demo_scenarios=True), TODAY) == []
 
@@ -80,7 +80,7 @@ class FakeChain:
 
 
 def test_rejected_publication_is_recorded_and_never_signed(real_result, monkeypatch, tmp_path):
-    store, chain, s = Store(str(tmp_path / "h.db")), FakeChain(), settings(chain_network="l1")
+    store, chain, s = Store(str(tmp_path / "h.db")), FakeChain(), settings(chain_network="fuji")
     stale = real_result.model_copy(update={"ndvi": real_result.ndvi.model_copy(update={"source": "mock"})})
     monkeypatch.setattr(oracle, "analyze_lot", lambda *a: ("real", stale))
     with pytest.raises(InsufficientEvidence):
@@ -99,7 +99,7 @@ def test_rejected_publication_is_recorded_and_never_signed(real_result, monkeypa
 
 
 def test_valid_publication_records_observation_date_and_clears_rejection(real_result, monkeypatch, tmp_path):
-    store, chain, s = Store(str(tmp_path / "h.db")), FakeChain(), settings(chain_network="l1")
+    store, chain, s = Store(str(tmp_path / "h.db")), FakeChain(), settings(chain_network="fuji")
     store.add_rejection(0, int(time.time()), ["old failure"], "real", "0x00")
     monkeypatch.setattr(oracle, "analyze_lot", lambda *a: ("real", real_result))
     oracle.push_lot(0, chain, store, s)

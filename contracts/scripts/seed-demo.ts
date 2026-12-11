@@ -43,6 +43,7 @@ const LOTS = [
 ];
 
 async function main() {
+  if (network.config.chainId === 43114) throw new Error('Demo seeding is disabled on Avalanche mainnet.');
   const dep = JSON.parse(
     fs.readFileSync(path.join(__dirname, '..', 'deployments', `${network.name}.json`), 'utf8'),
   );

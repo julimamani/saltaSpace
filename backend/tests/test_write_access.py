@@ -37,7 +37,7 @@ def test_writes_fail_before_persistence_or_signing(setup_api, monkeypatch, token
     assert client.get("/lots/7/metrics").status_code == 200
 
 
-@pytest.mark.parametrize("network,enabled", [("localhost", False), ("l1", True), ("fuji", True)])
+@pytest.mark.parametrize("network,enabled", [("localhost", False), ("fuji", True), ("avalanche", True)])
 def test_disabling_sandbox_ignores_persisted_and_global_overrides(setup_api, network, enabled):
     client, store = setup_api(network=network, enabled=enabled, drought=True)
     store.set_scenario(7, "excellent")

@@ -4,19 +4,21 @@
 - `front/` — Angular 21 (standalone + SSR), viem, Tailwind v4.
 - `backend/` — Python 3.11 FastAPI: satellite/weather analytics, oracle + scheduler, SQLite history and a JSON-RPC proxy (`POST /rpc`, `app/routers/rpc.py`) used by the front.
 - `contracts/` — Solidity 0.8.24 + Hardhat (TypeScript). Deploy scripts export ABIs/addresses to `front/src/app/web3/generated/` and `backend/app/chain/`.
-- `docs/` — scoring, insurance, deploy (Fuji / L1) and demo docs. `docker-compose.yml` at the root.
+- `docs/` — scoring, insurance, deploy (C-Chain; optional L1) and demo docs. `docker-compose.yml` at the root.
 - There is no root `package.json` or workspace. Run npm commands from `front/` or `contracts/`.
 
 ## Networks
-- Default target: OrbiTag Avalanche L1 (chainId 500301, AvaCloud managed). Deployment in `contracts/deployments/l1.json`; front default in `front/src/app/core/config.ts` (`DEFAULT_L1`, overridable with `window.AGRO_L1`).
+- Target: Avalanche C-Chain — Fuji (43113) for testnet, mainnet (43114) only after the production blockers in `docs/roadmap-tecnico.md`. Guide: `docs/deploy-c-chain.md`. The front picks mainnet > Fuji > local by exported deployment (`resolveChainId` in `front/src/app/core/config.ts`). No Fuji deployment exists yet (needs `npm run deploy:fuji` with a funded key).
+- Payment token policy in `contracts/scripts/payment-token.ts`: Circle USDC on Fuji (MockUSDC with `USE_MOCK_USDC=true`), Circle USDC only on mainnet behind `ALLOW_MAINNET_DEPLOY=true`.
+- The old OrbiTag L1 (500301) is retired (validator out of balance, RPC down); its deployment is archived in `contracts/deployments/archive/`. Custom L1 support is optional (`window.AGRO_L1`, `docs/deploy-l1.md`).
 - Local Hardhat (31337): `docker compose --profile local up -d --build` with the localhost env vars (see `docker-compose.yml`), front with `?chain=31337`.
-- The managed RPC is rate limited (HTTP 429). The front batches viem reads and the `/rpc` proxy caches/retries; avoid adding high-frequency polling.
+- Public RPCs are rate limited (HTTP 429). Front reads go through the backend `/rpc` proxy (batching, cache, retries); front target and backend `CHAIN_NETWORK`/`RPC_URL` must be the same chain. Avoid high-frequency polling.
 - Never commit `.env` files (they hold deployer/oracle private keys).
 
 ## Commands
 - Front (`front/`): `npm install`, `npm start` (http://localhost:4200), `npm run build` (default config is `production`), `npm test` (Vitest + jsdom, not Karma; `ng test --no-watch` for a one-shot run), `npm run serve:ssr:front` (SSR server on `PORT`, default 4000).
 - Backend (`backend/`): `pip install -r requirements-dev.txt`, `pytest`, `uvicorn app.main:app --reload --port 8000`. Config via `backend/.env` (see `.env.example`).
-- Contracts (`contracts/`): `npm test`, `npm run deploy:local|deploy:fuji|deploy:l1`, `npm run seed:<network>`.
+- Contracts (`contracts/`): `npm test`, `npm run deploy:local|deploy:fuji|deploy:avalanche`, `npm run seed:<network>`.
 - No lint script exists in the front. Format with `npx prettier --write .`; config in `.prettierrc` (100 cols, single quotes, Angular parser for `*.html`).
 
 ## Conventions & gotchas

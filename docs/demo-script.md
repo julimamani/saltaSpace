@@ -6,8 +6,8 @@ independiente de la clave de la wallet. Reiniciá el backend. Desde `http://loca
 elegí **Authorize** e ingresá el token. Los cambios de escenario del guion los hace el operador
 con `POST /demo/scenario/{lot_id}` (`scenario`: `drought` o `excellent`, `push`: `true`);
 refrescá el panel para observar el resultado. Si indicás una fecha de siembra, registrala
-con `PUT /lots/{lot_id}/profile` antes de la primera publicación. En la L1 y Fuji se puede
-mostrar el flujo de financiación pero no forzar escenarios.
+con `PUT /lots/{lot_id}/profile` antes de la primera publicación. En Fuji se puede mostrar el
+flujo de financiación pero no forzar escenarios.
 
 | Tiempo | Acción | Qué decir |
 |---|---|---|
@@ -22,4 +22,4 @@ mostrar el flujo de financiación pero no forzar escenarios.
 | 2:30 | Detalle → **Depositar repago** → **Liquidar** → **Cobrar**. | "En la cosecha, el contrato fija el pago con los datos del oráculo y cada inversor cobra quemando sus tokens." |
 | 2:50 | Cierre: limitaciones. | "Para producción: marco CNV, KYC, oráculos descentralizados (Chainlink Functions) y auditoría." |
 
-Los links de cada transacción abren el explorador de la red si hay uno configurado (Snowtrace en Fuji, `explorerUrl` / `EXPLORER_TX_URL` en la L1); si no, se muestra el hash.
+Los links de cada transacción abren el explorador de la red si hay uno configurado (Snowtrace en Fuji y mainnet, o `EXPLORER_TX_URL`); si no, se muestra el hash.

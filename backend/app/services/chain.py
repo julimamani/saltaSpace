@@ -19,7 +19,8 @@ from ..config import APP_DIR, Settings
 log = logging.getLogger(__name__)
 CHAIN_DIR = APP_DIR / "chain"
 STATUS = ["Funding", "Funded", "Failed", "Settled"]
-FUJI_EXPLORER_TX_URL = "https://testnet.snowtrace.io/tx/"
+# Snowtrace for the Avalanche C-Chain deployments (CHAIN_NETWORK = deployment file name).
+EXPLORER_TX_URLS = {"fuji": "https://testnet.snowtrace.io/tx/", "avalanche": "https://snowtrace.io/tx/"}
 
 
 def _abi(name: str) -> list[dict[str, Any]]:
@@ -164,6 +165,9 @@ class Chain:
     ) -> dict[str, Any]:
         """Signs and sends OracleConsumer.updateLotMetrics(lotId, Metrics) with the oracle key."""
         acct = self.account
+        rpc_chain, expected = self.w3.eth.chain_id, self.deployment["chainId"]
+        if rpc_chain != expected:
+            raise ChainNotConfigured(f"RPC_URL serves chainId {rpc_chain} but deployments/{self.s.chain_network}.json is for {expected}; refusing to sign")
         clamp = lambda v, lo, hi: max(lo, min(hi, v))  # noqa: E731
         with self._lock:
             last_ts = self.oracle.functions.latestMetrics(lot_id).call()[9]
@@ -186,7 +190,7 @@ class Chain:
             )
             fn = self.oracle.functions.updateLotMetrics(lot_id, metrics)
             tx = fn.build_transaction(
-                {"from": acct.address, "nonce": self.w3.eth.get_transaction_count(acct.address, "pending"), "chainId": self.w3.eth.chain_id}
+                {"from": acct.address, "nonce": self.w3.eth.get_transaction_count(acct.address, "pending"), "chainId": expected}
             )
             signed = acct.sign_transaction(tx)
             tx_hash = self.w3.eth.send_raw_transaction(signed.raw_transaction)
@@ -196,5 +200,5 @@ class Chain:
         return {"tx_hash": "0x" + tx_hash.hex().removeprefix("0x"), "block_number": receipt["blockNumber"], "timestamp": ts}
 
     def explorer_url(self, tx_hash: str) -> str | None:
-        base = self.s.explorer_tx_url or (FUJI_EXPLORER_TX_URL if self.s.chain_network == "fuji" else "")
+        base = self.s.explorer_tx_url or EXPLORER_TX_URLS.get(self.s.chain_network, "")
         return f"{base}{tx_hash}" if base else None

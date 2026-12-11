@@ -1,5 +1,5 @@
 import { defineChain, type Chain } from 'viem';
-import { avalancheFuji } from 'viem/chains';
+import { avalanche, avalancheFuji } from 'viem/chains';
 import { DEPLOYMENTS, type Deployment } from '../web3/generated/deployments';
 
 /** Hardhat node used by `docker compose up` / `npm run node` in contracts/. */
@@ -14,16 +14,12 @@ const apiBase =
   (typeof window !== 'undefined' && (window as { AGRO_API_URL?: string }).AGRO_API_URL) || 'http://localhost:8000';
 
 /**
- * Custom Avalanche L1. Defaults to the OrbiTag L1 (DEFAULT_L1) so SSR/prerender and the
- * browser resolve the same chain. Override at runtime with an inline <script> in index.html:
- *   window.AGRO_L1 = { chainId: 12345, rpcUrl: '/rpc', name: 'Mi L1',
- *                      currencySymbol: 'GAS', explorerUrl: 'https://explorer…' ,
- *                      gasFaucetUrl: 'https://faucet…' };
- * rpcUrl may be a path ('/rpc') resolved against the API origin — needed when the
- * upstream RPC does not allow browser CORS (e.g. AvaCloud managed nodes): the
- * backend's /rpc endpoint proxies the JSON-RPC calls server-side.
+ * Optional custom Avalanche L1 (not the default target; see docs/deploy-l1.md). Only enabled
+ * with an inline <script> in index.html, so SSR/prerender keeps resolving the C-Chain:
+ *   window.AGRO_L1 = { chainId: 12345, rpcUrl: '/rpc', name: 'Mi L1', currencySymbol: 'GAS' };
+ * rpcUrl may be a path ('/rpc') resolved against the API origin (backend JSON-RPC proxy).
  */
-interface L1Config {
+export interface L1Config {
   chainId: number;
   rpcUrl: string;
   name?: string;
@@ -34,19 +30,11 @@ interface L1Config {
   gasFaucetUrl?: string;
 }
 
-/** OrbiTag L1 (AvaCloud managed, Fuji-based). currencySymbol must match the L1's native gas token. */
-export const DEFAULT_L1: L1Config = {
-  chainId: 500301,
-  rpcUrl: '/rpc',
-  name: 'OrbiTag L1',
-  currencySymbol: 'AGRO',
-};
-
-const l1Config: L1Config =
-  (typeof window !== 'undefined' && (window as { AGRO_L1?: L1Config }).AGRO_L1) || DEFAULT_L1;
+const l1Config: L1Config | undefined =
+  (typeof window !== 'undefined' && (window as { AGRO_L1?: L1Config }).AGRO_L1) || undefined;
 
 const l1Chain: Chain | undefined =
-  l1Config.chainId && l1Config.rpcUrl
+  l1Config?.chainId && l1Config.rpcUrl
     ? defineChain({
         id: l1Config.chainId,
         name: l1Config.name ?? 'Avalanche L1',
@@ -64,53 +52,66 @@ const l1Chain: Chain | undefined =
       })
     : undefined;
 
+export const AVALANCHE_MAINNET_ID = avalanche.id;
+export const FUJI_ID = avalancheFuji.id;
+const LOCAL_ID: number = hardhatLocal.id;
+const PINNED: readonly number[] = [AVALANCHE_MAINNET_ID, FUJI_ID, LOCAL_ID];
+
 const CHAINS: Record<number, Chain> = {
-  43113: avalancheFuji,
-  31337: hardhatLocal,
+  [AVALANCHE_MAINNET_ID]: avalanche,
+  [FUJI_ID]: avalancheFuji,
+  [LOCAL_ID]: hardhatLocal,
   ...(l1Chain ? { [l1Chain.id]: l1Chain } : {}),
 };
 
 /**
- * Target chain: Fuji when a Fuji deployment was exported, otherwise a configured L1
- * deployment, otherwise the local Hardhat node.
- * Override at runtime with `?chain=<id>` (persisted in localStorage).
+ * Target chain among the chains that have an exported deployment: Avalanche C-Chain mainnet,
+ * then Fuji, then a configured custom L1, then the local Hardhat node. `requested` (from
+ * `?chain=<id>` or localStorage) wins when that chain is known and deployed.
  */
-function resolveChainId(): number {
-  if (typeof window !== 'undefined') {
-    const fromUrl = new URLSearchParams(window.location.search).get('chain');
-    if (fromUrl && DEPLOYMENTS[Number(fromUrl)] && CHAINS[Number(fromUrl)]) {
-      localStorage.setItem('agro.chainId', fromUrl);
-      return Number(fromUrl);
-    }
-    const stored = Number(localStorage.getItem('agro.chainId'));
-    if (stored && DEPLOYMENTS[stored] && CHAINS[stored]) return stored;
-  }
-  if (DEPLOYMENTS[43113]) return 43113;
-  const remoteId = Object.keys(DEPLOYMENTS)
-    .map(Number)
-    .find((id) => id !== 31337 && CHAINS[id]);
-  return remoteId ?? 31337;
+export function resolveChainId(
+  deployed: readonly number[],
+  known: readonly number[],
+  requested: readonly (number | null)[] = [],
+): number {
+  const ok = (id: number | null): id is number => !!id && deployed.includes(id) && known.includes(id);
+  const pick = requested.find(ok);
+  if (pick) return pick;
+  const priority = [AVALANCHE_MAINNET_ID, FUJI_ID, ...known.filter((id) => !PINNED.includes(id))];
+  return priority.find(ok) ?? LOCAL_ID;
 }
 
-export const TARGET_CHAIN_ID = resolveChainId();
+function requestedChainIds(): (number | null)[] {
+  if (typeof window === 'undefined') return [];
+  const fromUrl = Number(new URLSearchParams(window.location.search).get('chain')) || null;
+  if (fromUrl && DEPLOYMENTS[fromUrl] && CHAINS[fromUrl]) localStorage.setItem('agro.chainId', String(fromUrl));
+  return [fromUrl, Number(localStorage.getItem('agro.chainId')) || null];
+}
+
+export const TARGET_CHAIN_ID = resolveChainId(Object.keys(DEPLOYMENTS).map(Number), Object.keys(CHAINS).map(Number), requestedChainIds());
 export const TARGET_CHAIN: Chain = CHAINS[TARGET_CHAIN_ID];
 export const DEPLOYMENT: Deployment | undefined = DEPLOYMENTS[TARGET_CHAIN_ID];
-export const IS_LOCAL_CHAIN = TARGET_CHAIN_ID === 31337;
-export const IS_FUJI = TARGET_CHAIN_ID === 43113;
+export const IS_LOCAL_CHAIN = TARGET_CHAIN_ID === LOCAL_ID;
+export const IS_FUJI = TARGET_CHAIN_ID === FUJI_ID;
+export const IS_MAINNET = TARGET_CHAIN_ID === AVALANCHE_MAINNET_ID;
 
 export const API_URL = apiBase;
 
-export const EXPLORER_URL = IS_LOCAL_CHAIN
-  ? null
-  : IS_FUJI
-    ? 'https://testnet.snowtrace.io'
-    : (TARGET_CHAIN.blockExplorers?.default.url ?? null);
+/**
+ * Reads on the C-Chain go through the backend JSON-RPC proxy (POST /rpc): it caches, caps
+ * concurrency and retries, and lets the operator use a paid RPC without exposing its key.
+ * The front target and the backend CHAIN_NETWORK/RPC_URL must be the same chain.
+ * Wallet writes use the wallet's own RPC; `wallet_addEthereumChain` gets the public RPC.
+ */
+export const READ_RPC_URL: string | undefined = IS_FUJI || IS_MAINNET ? `${API_URL}/rpc` : undefined;
+
+export const EXPLORER_URL = IS_LOCAL_CHAIN ? null : (TARGET_CHAIN.blockExplorers?.default.url ?? null);
 
 export const AVAX_FAUCET_URL = 'https://core.app/tools/testnet-faucet/?subnet=c&token=c';
+/** Circle's faucet for testnet USDC (Fuji deployments use Circle USDC unless USE_MOCK_USDC). */
+export const CIRCLE_USDC_FAUCET_URL = 'https://faucet.circle.com';
 /** Where to get native gas tokens on the active chain (null = not applicable / unknown). */
-export const GAS_FAUCET_URL: string | null = IS_FUJI
-  ? AVAX_FAUCET_URL
-  : (l1Config.gasFaucetUrl ?? null);
+export const GAS_FAUCET_URL: string | null = IS_FUJI ? AVAX_FAUCET_URL : (l1Chain && TARGET_CHAIN_ID === l1Chain.id ? (l1Config?.gasFaucetUrl ?? null) : null);
 
 export function txUrl(hash: string): string | null {
   return EXPLORER_URL ? `${EXPLORER_URL}/tx/${hash}` : null;

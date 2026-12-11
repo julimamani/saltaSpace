@@ -239,7 +239,7 @@ export class LotDetail implements OnDestroy {
   constructor() {
     afterNextRender(() => {
       void this.loadAll();
-      // Managed L1 RPCs are rate limited: refresh slowly and only while the tab is visible.
+      // Public RPCs are rate limited: refresh slowly and only while the tab is visible.
       this.timer = setInterval(() => {
         if (document.visibilityState !== 'visible') return;
         this.refresh().catch((e) => console.warn('Lot refresh failed', e));

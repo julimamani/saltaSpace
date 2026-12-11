@@ -1,4 +1,5 @@
-# The stack runs on the Avalanche L1 (chainId 500301, AvaCloud managed).
+# The stack runs on the Avalanche C-Chain Fuji testnet (chainId 43113).
+# Requires the Fuji deployment (contracts: npm run deploy:fuji, see docs/deploy-c-chain.md).
 #   docker compose up -d --build
 # Front: http://localhost:4000 · API: http://localhost:8000/docs
 #
@@ -38,11 +39,12 @@ services:
       - path: ./backend/.env
         required: false
     environment:
-      # Avalanche L1 (AvaCloud managed). Override on the command line or in .env for local.
-      RPC_URL: ${RPC_URL:-https://managed-nodes.avax.network/ext/bc/25q34oCrUpLtwMWfnkCcfcKiH6ec84npvtSBy1bLGRyN4KiizF/rpc}
-      CHAIN_NETWORK: ${CHAIN_NETWORK:-l1}
-      # Wallet with ORACLE_ROLE on the L1 (needs gas token). Set it in .env — never commit a real key.
-      ORACLE_PRIVATE_KEY: ${ORACLE_PRIVATE_KEY:?set ORACLE_PRIVATE_KEY in .env (the L1 deployer/oracle wallet)}
+      # Avalanche C-Chain Fuji. Override on the command line or in .env (mainnet: CHAIN_NETWORK=avalanche).
+      RPC_URL: ${RPC_URL:-https://api.avax-test.network/ext/bc/C/rpc}
+      CHAIN_NETWORK: ${CHAIN_NETWORK:-fuji}
+      # Wallet with ORACLE_ROLE (needs AVAX for gas). Set it in .env — never commit a real key.
+      # Empty = read-only API (no oracle publications).
+      ORACLE_PRIVATE_KEY: ${ORACLE_PRIVATE_KEY:-}
       ENABLE_SCHEDULER: "true"
       ORACLE_INTERVAL_MINUTES: "30"
       CORS_ORIGINS: http://localhost:4000,http://localhost:4200,http://127.0.0.1:4000

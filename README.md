@@ -1,6 +1,6 @@
 # OrbiTag · saltaSpace
 
-> **Prototipo MVP.** Los lotes y tokens son **simulados**; no hay tokenización legal, oferta pública ni valor real. Solo testnet: Avalanche L1 propia (OrbiTag L1, chainId 500301), Fuji o red local.
+> **Prototipo MVP.** Los lotes y tokens son **simulados**; no hay tokenización legal, oferta pública ni valor real. Solo testnet: Avalanche **C-Chain Fuji** (chainId 43113) o red local. La L1 propia 500301 quedó retirada ([por qué](docs/deploy-l1.md)).
 
 OrbiTag es un prototipo de hackathon (48 h) de tokenización B2B de activos agrícolas (RWA) del norte argentino sobre **Avalanche**. El activo es simulado, pero su comportamiento financiero depende de **datos reales**: NDVI de Sentinel‑2 y clima de Open‑Meteo / NASA POWER.
 
@@ -30,11 +30,11 @@ flowchart LR
     OM[Open-Meteo]
     NP[NASA POWER + climatología]
   end
-  subgraph Chain["OrbiTag Avalanche L1 (500301) / Fuji (43113) / Hardhat (31337)"]
+  subgraph Chain["Avalanche C-Chain: Fuji (43113) / mainnet (43114) · Hardhat (31337)"]
     F[LotFactory] -->|clona| T[LotToken ERC-20 por lote]
     V[CampaignVault] --> F
     V --> O[OracleConsumer]
-    U[MockUSDC]
+    U[USDC de Circle · MockUSDC en local]
   end
   UI -->|POST /lots/analyze, /demo| API
   W -->|invest / claim / refund / settle / executeInsurance| V
@@ -51,7 +51,7 @@ flowchart LR
 | `contracts/` | Solidity 0.8.24 + Hardhat TS + OpenZeppelin v5: `MockUSDC`, `LotFactory`, `LotToken` (clones EIP‑1167), `CampaignVault`, `OracleConsumer`. Tests, deploy, seed y export de ABIs. |
 | `backend/` | Python 3.11, FastAPI, pystac-client, rasterio/numpy, httpx, web3.py, APScheduler. |
 | `front/` | Angular 21 standalone + SSR, Tailwind v4, viem, Leaflet, Chart.js. |
-| `docs/` | [Fórmulas](docs/scoring.md), [seguro paramétrico](docs/seguro-parametrico.md), [deploy en Fuji](docs/deploy-fuji.md), [deploy en una L1](docs/deploy-l1.md), [predicción XGBoost](docs/prediccion-xgboost.md), [propuesta MVP y de negocio](docs/propuesta-mvp.md), [guion de demo](docs/demo-script.md). |
+| `docs/` | [Fórmulas](docs/scoring.md), [seguro paramétrico](docs/seguro-parametrico.md), [deploy en la C-Chain](docs/deploy-c-chain.md), [L1 propia (opcional)](docs/deploy-l1.md), [roadmap técnico](docs/roadmap-tecnico.md), [predicción XGBoost](docs/prediccion-xgboost.md), [propuesta MVP y de negocio](docs/propuesta-mvp.md), [guion de demo](docs/demo-script.md). |
 
 ### Contratos
 
@@ -104,17 +104,18 @@ operador debe guardar la siembra y solicitar publicaciones manuales.
 - Docker + Docker Compose (opcional, para levantar todo con un comando).
 - Wallet [Core](https://core.app/) o MetaMask.
 
-## Correr todo con un comando (OrbiTag L1)
+## Correr todo con un comando (Fuji C-Chain)
 
 ```bash
-# .env en la raíz (o backend/.env): ORACLE_PRIVATE_KEY=<wallet con ORACLE_ROLE en la L1>
+# Requiere el deploy en Fuji (docs/deploy-c-chain.md). .env en la raíz (o backend/.env):
+# ORACLE_PRIVATE_KEY=<wallet con ORACLE_ROLE en Fuji>  (opcional: sin ella, solo lectura)
 docker compose up -d --build
 ```
 
-- Front: http://localhost:4000 · API: http://localhost:8000/docs · RPC: proxy del backend en `http://localhost:8000/rpc` → RPC gestionado de AvaCloud (chainId 500301).
-- Usa los contratos ya desplegados en `contracts/deployments/l1.json`; el oráculo publica al arrancar y cada 30 min.
-- El RPC gestionado tiene rate limit (HTTP 429): el front agrupa lecturas en batches y el proxy `/rpc` cachea ~3 s, limita la concurrencia y reintenta con backoff.
-- La wallet necesita gas token de la L1; el botón de la wallet agrega la red a Core/MetaMask.
+- Front: http://localhost:4000 · API: http://localhost:8000/docs · RPC: proxy del backend en `http://localhost:8000/rpc` → RPC público de Fuji (o el que pongas en `RPC_URL`).
+- Usa `contracts/deployments/fuji.json`. **Todavía no existe**: hasta correr `npm run deploy:fuji`, usá la red local de abajo.
+- El RPC público tiene rate limit (HTTP 429): el front agrupa lecturas en batches y el proxy `/rpc` cachea ~3 s, limita la concurrencia y reintenta con backoff.
+- La wallet necesita AVAX de test y USDC de Circle (faucets en el menú de la wallet).
 
 ### Red local (Hardhat)
 
@@ -134,7 +135,7 @@ RPC_URL=http://hardhat:8545 CHAIN_NETWORK=localhost ORACLE_PRIVATE_KEY=<clave Ha
 # 1) Contratos + nodo local
 cd contracts
 npm install
-npm test                      # 29 tests
+npm test
 npx hardhat node              # terminal aparte
 npm run deploy:local && npm run seed:local   # exporta ABIs/direcciones a front/ y backend/
 
@@ -158,21 +159,22 @@ npm start                     # http://localhost:4200
 
 | Variable | Uso |
 |---|---|
-| `DEPLOYER_PRIVATE_KEY` | Wallet que despliega (necesita gas: el token nativo de la L1, o AVAX de test en Fuji). **Nunca la commitees.** |
+| `DEPLOYER_PRIVATE_KEY` | Wallet que despliega (necesita AVAX para gas). **Nunca la commitees.** |
 | `ORACLE_ADDRESS` | Dirección que recibe `ORACLE_ROLE` (la del backend). Por defecto, el deployer. |
 | `COMPLIANCE_ADDRESS` | Dirección que recibe `COMPLIANCE_ROLE` (verifica inversores / KYC). Por defecto, el deployer. |
-| `FUJI_RPC_URL` | Default `https://api.avax-test.network/ext/bc/C/rpc`. |
+| `FUJI_RPC_URL`, `AVALANCHE_RPC_URL` | RPC de Fuji y mainnet (default: los públicos de Avalanche). |
+| `USE_MOCK_USDC` | `true` despliega `MockUSDC` con faucet en Fuji/local. Por defecto Fuji usa USDC de Circle; en mainnet se rechaza. |
+| `ALLOW_MAINNET_DEPLOY` | Habilita `deploy:avalanche`. No activarlo antes de cerrar los bloqueantes del roadmap. |
 | `LOCAL_RPC_URL` | Default `http://127.0.0.1:8545`. |
-| `L1_RPC_URL`, `L1_CHAIN_ID` | Habilitan la red `l1` (Avalanche L1 propia, subnet-evm). |
-| `EVM_VERSION` | `cancun` por defecto; `shanghai`/`paris` si la L1 corre un EVM viejo. |
-| `USDC_ADDRESS` | ERC-20 existente como medio de pago (stablecoin real) en vez de desplegar `MockUSDC`. |
+| `USDC_ADDRESS` | Otro ERC-20 de 6 decimales como medio de pago (en mainnet sólo se acepta el USDC de Circle). |
+| `L1_RPC_URL`, `L1_CHAIN_ID`, `EVM_VERSION` | Sólo para una L1 propia opcional ([deploy-l1.md](docs/deploy-l1.md)). |
 
 **`backend/.env`** (ver `.env.example`)
 
 | Variable | Default | Uso |
 |---|---|---|
-| `RPC_URL` | `http://127.0.0.1:8545` | RPC de la red. |
-| `CHAIN_NETWORK` | `localhost` | `localhost`, `fuji` o `l1` (archivo en `app/chain/deployments/`). |
+| `RPC_URL` | `http://127.0.0.1:8545` | RPC de la red (Fuji: `https://api.avax-test.network/ext/bc/C/rpc`). El oráculo no firma si su chainId no coincide con el deployment. |
+| `CHAIN_NETWORK` | `localhost` | `localhost`, `fuji` o `avalanche` (archivo en `app/chain/deployments/`). |
 | `ORACLE_PRIVATE_KEY` | — | Clave con `ORACLE_ROLE`. Sin ella, la API funciona en solo lectura. |
 | `OPERATOR_API_TOKEN` | — | Secreto de operador para escrituras HTTP. |
 | `ORACLE_MAX_OPTICAL_AGE_DAYS`, `ORACLE_MAX_SAR_AGE_DAYS`, `ORACLE_MAX_WEATHER_AGE_DAYS`, `ORACLE_MIN_VALID_PIXELS` | `30`, `24`, `3`, `10` | Control previo a la firma: sin Sentinel‑2/1 reales (fuera de la demo local), con datos más viejos o con menos píxeles válidos, el oráculo no publica, registra el motivo y responde 409. Valores provisionales. |
@@ -184,28 +186,17 @@ npm start                     # http://localhost:4200
 | `ENABLE_SCHEDULER`, `ORACLE_INTERVAL_MINUTES` | `true`, `30` | Publicación periódica. |
 | `CORS_ORIGINS` | localhost:4200/4000 | Orígenes permitidos. |
 
-**Front**: la red se elige sola: Fuji si existe `deployments` de Fuji exportado; si no, la OrbiTag L1 (`DEFAULT_L1` en `front/src/app/core/config.ts`); si no, local. Se puede forzar con `?chain=500301`, `?chain=31337` o `?chain=43113`. La URL del backend es `http://localhost:8000` (override con `window.AGRO_API_URL`).
+**Front**: la red se elige sola entre las que tienen deployment exportado: C-Chain mainnet, luego Fuji, luego local (`front/src/app/core/config.ts`). Se puede forzar con `?chain=43113` o `?chain=31337`. Las lecturas en la C-Chain pasan por el proxy `/rpc` del backend, así que front y backend deben apuntar a la misma red. La URL del backend es `http://localhost:8000` (override con `API_URL` en el servidor SSR o `window.AGRO_API_URL`).
 
-## Deploy en Avalanche Fuji
+## Deploy en la C-Chain de Avalanche
 
-1. Conseguí AVAX de test en el [faucet de Core](https://core.app/tools/testnet-faucet/?subnet=c&token=c) (o el faucet de [Avalanche Builder Hub](https://build.avax.network/console/primary-network/faucet)) para la wallet deployer y la del oráculo.
-2. `cd contracts && cp .env.example .env` y completá `DEPLOYER_PRIVATE_KEY` (y `ORACLE_ADDRESS` si el oráculo usa otra wallet).
-3. `npm run deploy:fuji` → escribe `deployments/fuji.json` y exporta ABIs/direcciones a `front/` y `backend/`.
-4. Opcional: `npm run seed:fuji` crea los lotes de ejemplo.
-5. Backend: en `backend/.env` poné `CHAIN_NETWORK=fuji`, `RPC_URL=https://api.avax-test.network/ext/bc/C/rpc` y `ORACLE_PRIVATE_KEY`.
-6. Front: `npm run build` / `npm start`; las transacciones enlazan a [Snowtrace testnet](https://testnet.snowtrace.io).
+1. AVAX de test para el deployer y el oráculo ([faucet de Core](https://core.app/tools/testnet-faucet/?subnet=c&token=c)).
+2. `cd contracts && cp .env.example .env`, completá `DEPLOYER_PRIVATE_KEY` (y `ORACLE_ADDRESS`, `COMPLIANCE_ADDRESS`) y corré `npm run deploy:fuji`. Usa el **USDC de Circle** de Fuji (`USE_MOCK_USDC=true` para `MockUSDC` con faucet).
+3. Backend: `CHAIN_NETWORK=fuji`, `RPC_URL=https://api.avax-test.network/ext/bc/C/rpc`, `ORACLE_PRIVATE_KEY`.
+4. Front: `npm run build` / `npm start`; las transacciones enlazan a [Snowtrace testnet](https://testnet.snowtrace.io).
+5. Mainnet (`npm run deploy:avalanche`) está bloqueado por defecto: siempre usa USDC de Circle y exige `ALLOW_MAINNET_DEPLOY=true`.
 
-Detalle en [docs/deploy-fuji.md](docs/deploy-fuji.md).
-
-## Deploy en una Avalanche L1 propia
-
-1. Creá la L1 (Avalanche CLI / Builder Hub) y anotá `chainId`, RPC y el símbolo del gas token.
-2. `contracts/.env`: `L1_RPC_URL`, `L1_CHAIN_ID` y `DEPLOYER_PRIVATE_KEY` → `npm run deploy:l1` (y `seed:l1` opcional). Si la L1 corre un EVM viejo, `EVM_VERSION=shanghai`.
-3. `backend/.env`: `CHAIN_NETWORK=l1`, `RPC_URL=<rpc l1>`, `ORACLE_PRIVATE_KEY`, `EXPLORER_TX_URL`.
-4. Front: `DEFAULT_L1` en `front/src/app/core/config.ts` (`{chainId, rpcUrl, name, currencySymbol, explorerUrl, gasFaucetUrl}`; la OrbiTag L1 ya está configurada). También se puede sobreescribir en el browser con `window.AGRO_L1` en `index.html`.
-5. **Stablecoin real**: `USDC_ADDRESS=<erc20>` en el deploy usa ese token en vez de `MockUSDC` (el `CampaignVault` toma cualquier `IERC20` de 6 decimales; el front oculta el faucet). Para USDC nativo de C-Chain, bridjealo con ICTT/Teleporter.
-
-Detalle en [docs/deploy-l1.md](docs/deploy-l1.md).
+Detalle en [docs/deploy-c-chain.md](docs/deploy-c-chain.md). Por qué no una L1 propia y cuándo volver a evaluarla: [docs/deploy-l1.md](docs/deploy-l1.md).
 
 ## Demo de 3 minutos
 

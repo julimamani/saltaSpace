@@ -1,9 +1,7 @@
-"""JSON-RPC proxy: some L1 RPC endpoints (e.g. AvaCloud managed nodes) don't send CORS
-headers, so browsers block direct viem calls. Chain traffic goes through the backend,
-which is also covered by the API's CORS allowlist.
-
-Managed RPCs are rate limited (HTTP 429), so the proxy caches idempotent reads for a few
-seconds, caps concurrent upstream requests and retries 429/5xx with backoff."""
+"""JSON-RPC proxy for the front's chain reads. Public and paid RPCs are rate limited (HTTP 429),
+so the proxy caches idempotent reads for a few seconds, caps concurrent upstream requests and
+retries 429/5xx with backoff. It also keeps a paid RPC_URL (with its API key) server-side and
+works with endpoints that send no CORS headers (some custom L1 nodes)."""
 
 import asyncio
 import json

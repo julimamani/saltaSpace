@@ -1,4 +1,34 @@
-# Deploy en una Avalanche L1 propia
+# Avalanche L1 propia (opcional, no es el target)
+
+> **Decisión (2026-12-11): OrbiTag corre en la C-Chain** ([deploy-c-chain.md](deploy-c-chain.md)).
+> Esta guía queda para el caso en que más adelante se justifique una L1.
+
+## Por qué se retiró la OrbiTag L1 (chainId 500301)
+
+- **No usaba nada propio de una L1**: ni listas de permisos a nivel de red, ni precompiles,
+  ni un modelo de gas propio. El KYC vive en el contrato (`InvestorRegistry`) y funciona
+  igual en la C-Chain.
+- **Sumaba operación y riesgo**: un único validador gestionado por AvaCloud, con saldo
+  continuo en AVAX (ACP-77). El 2026-12-11 su saldo estaba en 0, el validador inactivo y el
+  RPC respondía *"Chain … not found or not assigned to any node"*. El despliegue quedó
+  archivado en `contracts/deployments/archive/l1-500301.json`.
+- **Lo que el roadmap necesita está en la C-Chain**: USDC nativo de Circle (en una L1 sería
+  una versión puenteada, que Circle Mint no acepta) y Chainlink Functions / Data Feeds para
+  descentralizar el oráculo, además de wallets, Snowtrace e indexadores.
+
+## Cuándo volver a evaluarla
+
+- Un regulador o socio exige permisos **a nivel de red** (transaccionar o desplegar), no sólo
+  sobre el token.
+- Un consorcio (cooperativas, aseguradora, fiduciario) quiere validar la red.
+- Hace falta subsidiar el gas de muchos usuarios con un token propio.
+- El volumen congestiona la C-Chain.
+
+Una L1 no aporta privacidad por sí sola: los validadores replican todos los datos. Si se
+vuelve a una L1, conviene dejar el USDC en la C-Chain y conectarla por ICM/ICTT, con varios
+validadores independientes, monitoreo y recarga de su saldo, y llaves de P-Chain en multisig.
+
+## Guía de deploy
 
 Todo el stack es EVM-genérico: con el `chainId` y el RPC de tu L1 alcanza. La L1 puede
 tener su propio gas token (no necesariamente AVAX) y corre `subnet-evm`.
@@ -27,21 +57,14 @@ tener su propio gas token (no necesariamente AVAX) y corre `subnet-evm`.
    ORACLE_PRIVATE_KEY=0x...    # wallet con ORACLE_ROLE, con gas token
    EXPLORER_TX_URL=https://<tu-explorer>/tx/   # opcional; vacío = sin links (Snowtrace no indexa L1s custom)
    ```
-4. **Front**: la L1 por defecto es la OrbiTag L1 (chainId 500301), definida en
-   `DEFAULT_L1` de `front/src/app/core/config.ts`. Está en el código y no solo en
-   `window` para que el prerender SSR y el browser resuelvan la misma red. El RPC va
-   **proxied por el backend** (`POST /rpc` → `RPC_URL`): los RPC gestionados de AvaCloud
-   no envían headers CORS y el browser bloquea las llamadas de viem
-   ("Cross-Origin Request Blocked" / "HTTP request failed"). Además tienen rate limit
-   (HTTP 429): el front agrupa las lecturas en batches y el proxy cachea lecturas
-   ~3 s, limita la concurrencia y reintenta con backoff.
-   Para apuntar a otra L1, cambiá `DEFAULT_L1` o agregá un `<script>` inline en
-   `front/src/index.html` antes de `</body>` (solo aplica en el browser):
+4. **Front**: la L1 no es el default. Se habilita con un `<script>` inline en
+   `front/src/index.html` antes de `</body>`, y sólo aplica en el browser (el prerender SSR
+   sigue resolviendo la C-Chain):
    ```html
    <script>
      window.AGRO_L1 = {
        chainId: 12345,                    // el chainId de tu L1
-       rpcUrl: '/rpc',                     // proxy del backend (evita el bloqueo CORS)
+       rpcUrl: '/rpc',                     // proxy del backend (evita bloqueos CORS y rate limits)
        name: 'Salta L1',
        currencySymbol: 'SALT',            // gas token de la L1
        explorerUrl: 'https://<tu-explorer>',   // opcional (Blockscout, etc.)
@@ -49,9 +72,9 @@ tener su propio gas token (no necesariamente AVAX) y corre `subnet-evm`.
      };
    </script>
    ```
-   Con eso la app resuelve la chain sola: si existe el deployment exportado de esa L1,
-   pasa a ser la default (o forzala con `?chain=<chainId>`).
-   El botón de la wallet agrega la red a MetaMask/Core vía `wallet_addEthereumChain`.
+   Si existe el deployment exportado de esa L1 y no hay uno de la C-Chain, pasa a ser la red
+   por defecto (o forzala con `?chain=<chainId>`). El botón de la wallet agrega la red a
+   MetaMask/Core vía `wallet_addEthereumChain`.
 
 ## Stablecoin en la L1
 

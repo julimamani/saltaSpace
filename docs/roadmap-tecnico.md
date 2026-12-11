@@ -47,7 +47,7 @@ Estas tareas son **P0 para dinero real**, aunque no bloquean un piloto informati
 
 ## Registro de avance
 
-Actualizado: 2026-12-10. **Nada de esto está commiteado ni desplegado**; todo vive en el árbol de trabajo de `main` (base `a7d1ea6`).
+Actualizado: 2026-12-11. OR-01 a OR-03 están en el commit `6376c17`; la migración a C-Chain, en el commit siguiente sobre `main`. **Nada está desplegado ni pusheado.**
 
 ### Estado por tarea
 
@@ -57,7 +57,43 @@ Actualizado: 2026-12-10. **Nada de esto está commiteado ni desplegado**; todo v
 | OR-01 | Hecho localmente (umbrales provisionales) | Ver detalle abajo. |
 | OR-02 | Hecho | Ver detalle abajo. |
 | OR-03 | Implementado, **no ejecutado en GitHub** | `.github/workflows/ci.yml`. Ver detalle abajo. |
-| OR-04 a OR-15 | Pendiente | Siguiente recomendado: OR-04. |
+| CC-01 · Migración a C-Chain | Hecho en código; **deploy en Fuji pendiente** | Ver detalle abajo. |
+| OR-04 a OR-15 | Pendiente | Siguiente recomendado: deploy en Fuji (requiere clave con AVAX de test) y luego OR-04. |
+
+### CC-01 · Migración de la L1 500301 a la C-Chain
+
+- **Motivo:** la L1 no usaba capacidades propias (permisos de red, precompiles, gas propio) y el
+  2026-12-11 estaba caída: un único validador con saldo 0 (ACP-77) y el RPC gestionado de AvaCloud
+  respondiendo *"Chain … not found or not assigned to any node"*. El roadmap necesita USDC nativo de
+  Circle y Chainlink, disponibles en la C-Chain. Detalle y criterios para volver a una L1:
+  `docs/deploy-l1.md`.
+- **Contratos:** red `avalanche` (43114) en `contracts/hardhat.config.ts` y `npm run deploy:avalanche`.
+  `contracts/scripts/payment-token.ts` fija la política del token: USDC de Circle en Fuji por defecto
+  (`USE_MOCK_USDC=true` para MockUSDC), sólo USDC de Circle en mainnet y deploy de mainnet bloqueado sin
+  `ALLOW_MAINNET_DEPLOY=true`. El deploy verifica código y 6 decimales del token. `seed-demo.ts` se
+  niega a correr en mainnet. Pruebas: `contracts/test/PaymentToken.test.ts`. Los contratos no cambiaron.
+- **Despliegue L1 archivado:** `contracts/deployments/archive/l1-500301.json` (fuera de la exportación al
+  front/backend). Se quitó `backend/app/chain/deployments/l1.json` y la entrada 500301 de
+  `front/src/app/web3/generated/deployments.ts`.
+- **Front:** `resolveChainId` en `front/src/app/core/config.ts` elige mainnet > Fuji > L1 opcional
+  (`window.AGRO_L1`) > local según los deployments exportados; ya no hay `DEFAULT_L1`. Las lecturas en
+  la C-Chain van por el proxy `/rpc` del backend (`READ_RPC_URL`); `wallet_addEthereumChain` recibe el
+  RPC público. Snowtrace mainnet/testnet; enlace al faucet de USDC de Circle cuando el token no es
+  MockUSDC. Pruebas: `front/src/app/core/config.spec.ts`.
+- **Backend:** explorer por red (`fuji`, `avalanche`) y el oráculo se niega a firmar si el chainId del
+  `RPC_URL` no coincide con el del archivo de deployment (`Chain.push_metrics`). Pruebas:
+  `backend/tests/test_chain.py`.
+- **Deploy/docs:** `docker-compose.yml` y `render.yaml` apuntan a Fuji (la clave del oráculo pasa a ser
+  opcional en compose: sin ella la API es de sólo lectura). Guía `docs/deploy-c-chain.md` (antes
+  `deploy-fuji.md`), README, AGENTS y demo actualizados.
+- **Pendiente:** ejecutar `npm run deploy:fuji` con una clave con AVAX de test (idealmente deployer,
+  oráculo y compliance separados) y commitear `contracts/deployments/fuji.json` más los exportados.
+  Hasta entonces el front cae a Hardhat local y el backend en `fuji` responde 503 en lecturas de lotes.
+  Con USDC de Circle, `seed:fuji` crea lotes pero no siembra inversiones ni el pool de seguro: cada
+  inversor obtiene USDC en https://faucet.circle.com (o desplegar con `USE_MOCK_USDC=true` para demos).
+- **Mainnet:** el código lo soporta pero sigue bloqueado por OR-04/05/08/12–15 (correcciones de
+  contratos, auditoría, roles en multisig). Como los contratos no son actualizables, hacer un único
+  deploy de mainnet con todas las correcciones.
 
 ### OR-01 · Control previo a la firma
 
@@ -76,6 +112,14 @@ Actualizado: 2026-12-10. **Nada de esto está commiteado ni desplegado**; todo v
 
 - Jobs `backend` (Python 3.11, `pytest`), `front` (Node 22, `npm ci`, build SSR, `ng test --no-watch`) y `contracts` (Hardhat en proceso). Sin secretos; permisos `contents: read`.
 - Pendiente: primera ejecución real en GitHub y, si se quiere bloquear merges, marcar los tres jobs como checks requeridos en la protección de rama (lo decide un responsable del repo).
+
+### Verificación realizada (2026-12-11, CC-01)
+
+- Backend: 53 pruebas. Frontend: build SSR (2 rutas prerenderizadas) y 16 pruebas. Contratos: 45 pruebas.
+- `deploy.ts` ejecutado contra la red Hardhat efímera (camino MockUSDC) sin dejar archivos.
+- Por RPC de sólo lectura: los RPC públicos de Fuji y mainnet aceptan CORS y responden 43113/43114; el USDC
+  de Circle en Fuji tiene 6 decimales y el de mainnet devuelve el símbolo `USDC`.
+- No se desplegó en Fuji ni se probó en un navegador con wallet.
 
 ### Verificación realizada (2026-12-10)
 
@@ -98,5 +142,8 @@ Actualizado: 2026-12-10. **Nada de esto está commiteado ni desplegado**; todo v
 
 1. Leer `AGENTS.md` y este registro. Revisar `git status`: `render.yaml`, `front/src/index.html` y `front/src/server.ts` ya tenían cambios del usuario antes de este trabajo; no revertirlos.
 2. Verificar: `cd backend && .venv/bin/python -m pytest -q` (o crear el venv con `pip install -r requirements-dev.txt`), `cd front && npm run build && npx ng test --no-watch`, `cd contracts && npx hardhat test --network hardhat`.
-3. Siguiente tarea: **OR-04** (límites de geometría/período en `backend/app/schemas.py` y `routers/lots.py`; política de métodos, tamaño de batch y rango de bloques en `routers/rpc.py`). Criterio de aceptación arriba. Antes de cambiar el RPC, listar los métodos que usa viem en `front/src/app/core/{lots,wallet}.service.ts` para no romper el mercado ni el detalle.
-4. Al terminar, actualizar la tabla «Estado por tarea», la sección de verificación y las limitaciones.
+3. Si hay una clave con AVAX de test disponible (pedírsela al usuario; no usar claves sin su
+   autorización), completar el **deploy en Fuji** de CC-01 y verificar en el navegador: carga del
+   mercado vía `/rpc`, alta de lote, inversión con USDC de Circle y una publicación del oráculo.
+4. Siguiente tarea de código: **OR-04** (límites de geometría/período en `backend/app/schemas.py` y `routers/lots.py`; política de métodos, tamaño de batch y rango de bloques en `routers/rpc.py`). Criterio de aceptación arriba. Antes de cambiar el RPC, listar los métodos que usa viem en `front/src/app/core/{lots,wallet}.service.ts` para no romper el mercado ni el detalle.
+5. Al terminar, actualizar la tabla «Estado por tarea», la sección de verificación y las limitaciones.
